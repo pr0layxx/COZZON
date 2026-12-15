@@ -1,0 +1,62 @@
+name: Commerce verification
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: cozzno_test
+          MYSQL_USER: commerce
+          MYSQL_PASSWORD: test_only
+          MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+        ports: ["3306:3306"]
+        options: --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=3s --health-retries=20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    env:
+      DATABASE_URL: mysql://commerce:test_only@127.0.0.1:3306/cozzno_test
+      REDIS_URL: redis://127.0.0.1:6379
+      ORIGINS: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: |
+          echo "JWT_SECRET=$(openssl rand -hex 48)" >> "$GITHUB_ENV"
+          echo "WEBHOOK_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run db:generate && npm run db:deploy
+      - run: npm run format:check && npm run lint && npm run typecheck && npx prisma validate && npm run build
+      - run: npm audit --audit-level=high
+      - run: docker build -t commerce:ci .
+      - run: |
+          docker run -d --name commerce --network host -e DATABASE_URL -e REDIS_URL -e ORIGINS -e JWT_SECRET commerce:ci
+          bash scripts/smoke.sh http://localhost:4000
+      - run: npm run test:coverage -- --coverage.thresholds.lines=80 --coverage.thresholds.statements=80
+  staging:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && vars.ENABLE_DEPLOY == 'true'
+    environment: staging
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/deploy.sh
+        env:
+          DEPLOY_HOOK: ${{ secrets.DEPLOY_HOOK }}
+          BASE_URL: ${{ vars.BASE_URL }}
+  production:
+    needs: staging
+    if: github.event_name == 'workflow_dispatch'
+    environment: production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/deploy.sh
+        env:
+          DEPLOY_HOOK: ${{ secrets.DEPLOY_HOOK }}
+          BASE_URL: ${{ vars.BASE_URL }}

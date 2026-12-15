@@ -1,0 +1,29 @@
+x-service: &service
+  build: .
+  env_file: .env.production
+  environment:
+    NODE_ENV: production
+  restart: unless-stopped
+  mem_limit: 768m
+  logging:
+    options: { max-size: "10m", max-file: "3" }
+services:
+  api:
+    <<: *service
+    ports: ["127.0.0.1:4000:4000"]
+  worker:
+    <<: *service
+    command: ["node", "dist/worker.js"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "--input-type=module",
+          "-e",
+          "import {redis} from './dist/core.js';process.exit(await redis.exists('worker:alive')?0:1)",
+        ]
+  migrate:
+    build: { context: ., target: migrate }
+    env_file: .env.migration
+    profiles: ["migration"]

@@ -1,0 +1,902 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   String         @id @default(uuid()) @db.Char(36)
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+  email                String         @unique
+  mobile               String?        @unique
+  password             String
+  name                 String
+  staff                Boolean        @default(false)
+  active               Boolean        @default(true)
+  verified             Boolean        @default(false)
+  firstLogin           DateTime?
+  lastLogin            DateTime?
+  roleId               String?        @db.Char(36)
+  departmentId         String?        @db.Char(36)
+  role                 Role?          @relation("Userrole", fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  department           Department?    @relation("Userdepartment", fields: [departmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  SessionuserRows      Session[]      @relation("Sessionuser")
+  MemberuserRows       Member[]       @relation("Memberuser")
+  AssetuserRows        Asset[]        @relation("Assetuser")
+  LeadagentRows        Lead[]         @relation("Leadagent")
+  ActivityauthorRows   Activity[]     @relation("Activityauthor")
+  ScheduleagentRows    Schedule[]     @relation("Scheduleagent")
+  LeaveagentRows       Leave[]        @relation("Leaveagent")
+  AppointmentagentRows Appointment[]  @relation("Appointmentagent")
+  InterestuserRows     Interest[]     @relation("Interestuser")
+  MovementactorRows    Movement[]     @relation("Movementactor")
+  OrderuserRows        Order[]        @relation("Orderuser")
+  NotificationuserRows Notification[] @relation("Notificationuser")
+  AuditactorRows       Audit[]        @relation("Auditactor")
+  ReplayactorRows      Replay[]       @relation("Replayactor")
+}
+
+model Department {
+  id                 String   @id @default(uuid()) @db.Char(36)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  name               String   @unique
+  UserdepartmentRows User[]   @relation("Userdepartment")
+}
+
+model Role {
+  id           String   @id @default(uuid()) @db.Char(36)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  name         String   @unique
+  permissions  Json
+  UserroleRows User[]   @relation("Userrole")
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  userId    String   @db.Char(36)
+  digest    String   @unique
+  family    String
+  expires   DateTime
+  revoked   Boolean  @default(false)
+  user      User     @relation("Sessionuser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([family])
+}
+
+model Challenge {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  target    String
+  purpose   String
+  digest    String
+  attempts  Int      @default(0)
+  expires   DateTime
+  used      Boolean  @default(false)
+
+  @@index([target, purpose])
+}
+
+model Business {
+  id                        String          @id @default(uuid()) @db.Char(36)
+  createdAt                 DateTime        @default(now())
+  updatedAt                 DateTime        @updatedAt
+  name                      String
+  gstin                     String?         @unique
+  segment                   String?
+  approved                  Boolean         @default(false)
+  terms                     Json?
+  MemberbusinessRows        Member[]        @relation("Memberbusiness")
+  AddressbusinessRows       Address[]       @relation("Addressbusiness")
+  DocumentbusinessRows      Document[]      @relation("Documentbusiness")
+  LeadbusinessRows          Lead[]          @relation("Leadbusiness")
+  TierbusinessRows          Tier[]          @relation("Tierbusiness")
+  CartbusinessRows          Cart[]          @relation("Cartbusiness")
+  CheckoutbusinessRows      Checkout[]      @relation("Checkoutbusiness")
+  OrderbusinessRows         Order[]         @relation("Orderbusiness")
+  RfqbusinessRows           Rfq[]           @relation("Rfqbusiness")
+  CustomizationbusinessRows Customization[] @relation("Customizationbusiness")
+  LedgerbusinessRows        Ledger[]        @relation("Ledgerbusiness")
+  CouponbusinessRows        Coupon[]        @relation("Couponbusiness")
+}
+
+model Member {
+  id         String   @id @default(uuid()) @db.Char(36)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  userId     String   @db.Char(36)
+  businessId String   @db.Char(36)
+  owner      Boolean  @default(false)
+  user       User     @relation("Memberuser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  business   Business @relation("Memberbusiness", fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([userId, businessId])
+}
+
+model Address {
+  id         String   @id @default(uuid()) @db.Char(36)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  businessId String   @db.Char(36)
+  street     String
+  city       String
+  state      String
+  pin        String
+  business   Business @relation("Addressbusiness", fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Asset {
+  id                String     @id @default(uuid()) @db.Char(36)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  userId            String     @db.Char(36)
+  key               String     @unique
+  mime              String
+  bytes             Int        @default(0)
+  user              User       @relation("Assetuser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  DocumentassetRows Document[] @relation("Documentasset")
+  MediaassetRows    Media[]    @relation("Mediaasset")
+  ArtworkassetRows  Artwork[]  @relation("Artworkasset")
+  ClaimevidenceRows Claim[]    @relation("Claimevidence")
+}
+
+model Document {
+  id         String   @id @default(uuid()) @db.Char(36)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  businessId String   @db.Char(36)
+  assetId    String   @db.Char(36)
+  kind       String
+  business   Business @relation("Documentbusiness", fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  asset      Asset    @relation("Documentasset", fields: [assetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Lead {
+  id                  String        @id @default(uuid()) @db.Char(36)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  name                String
+  mobile              String
+  source              String
+  stage               String
+  businessId          String?       @db.Char(36)
+  agentId             String?       @db.Char(36)
+  productId           String?       @db.Char(36)
+  campaign            String?
+  business            Business?     @relation("Leadbusiness", fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  agent               User?         @relation("Leadagent", fields: [agentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  product             Product?      @relation("Leadproduct", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  ActivityleadRows    Activity[]    @relation("Activitylead")
+  AppointmentleadRows Appointment[] @relation("Appointmentlead")
+  OrderleadRows       Order[]       @relation("Orderlead")
+
+  @@index([mobile, stage])
+  @@index([agentId, stage])
+}
+
+model Activity {
+  id        String    @id @default(uuid()) @db.Char(36)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  leadId    String    @db.Char(36)
+  authorId  String    @db.Char(36)
+  note      String
+  followUp  DateTime?
+  lead      Lead      @relation("Activitylead", fields: [leadId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  author    User      @relation("Activityauthor", fields: [authorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Schedule {
+  id          String   @id @default(uuid()) @db.Char(36)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  agentId     String   @db.Char(36)
+  weekday     Int      @default(0)
+  startMinute Int      @default(0)
+  endMinute   Int      @default(0)
+  agent       User     @relation("Scheduleagent", fields: [agentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([agentId, weekday, startMinute])
+}
+
+model Leave {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  agentId   String   @db.Char(36)
+  start     DateTime
+  end       DateTime
+  agent     User     @relation("Leaveagent", fields: [agentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([agentId, start])
+}
+
+model Appointment {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  leadId    String   @db.Char(36)
+  agentId   String   @db.Char(36)
+  start     DateTime
+  end       DateTime
+  status    String
+  token     String   @unique
+  notes     String?
+  lead      Lead     @relation("Appointmentlead", fields: [leadId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  agent     User     @relation("Appointmentagent", fields: [agentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([agentId, start])
+  @@index([leadId, start])
+}
+
+model Category {
+  id                  String     @id @default(uuid()) @db.Char(36)
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+  name                String
+  slug                String     @unique
+  parentId            String?    @db.Char(36)
+  parent              Category?  @relation("Categoryparent", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  CategoryparentRows  Category[] @relation("Categoryparent")
+  ProductcategoryRows Product[]  @relation("Productcategory")
+}
+
+model Collection {
+  id                           String           @id @default(uuid()) @db.Char(36)
+  createdAt                    DateTime         @default(now())
+  updatedAt                    DateTime         @updatedAt
+  name                         String
+  slug                         String           @unique
+  CollectionItemcollectionRows CollectionItem[] @relation("CollectionItemcollection")
+}
+
+model Product {
+  id                        String           @id @default(uuid()) @db.Char(36)
+  createdAt                 DateTime         @default(now())
+  updatedAt                 DateTime         @updatedAt
+  categoryId                String           @db.Char(36)
+  name                      String
+  slug                      String           @unique
+  status                    String
+  attributes                Json
+  moq                       Int              @default(1)
+  maximum                   Int              @default(10000)
+  step                      Int              @default(1)
+  mix                       Boolean          @default(true)
+  hsn                       String
+  inclusive                 Boolean          @default(false)
+  LeadproductRows           Lead[]           @relation("Leadproduct")
+  category                  Category         @relation("Productcategory", fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  CollectionItemproductRows CollectionItem[] @relation("CollectionItemproduct")
+  RevisionproductRows       Revision[]       @relation("Revisionproduct")
+  VariantproductRows        Variant[]        @relation("Variantproduct")
+  MediaproductRows          Media[]          @relation("Mediaproduct")
+  InterestproductRows       Interest[]       @relation("Interestproduct")
+  TierproductRows           Tier[]           @relation("Tierproduct")
+
+  @@index([status, categoryId])
+}
+
+model CollectionItem {
+  id           String     @id @default(uuid()) @db.Char(36)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  collectionId String     @db.Char(36)
+  productId    String     @db.Char(36)
+  collection   Collection @relation("CollectionItemcollection", fields: [collectionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  product      Product    @relation("CollectionItemproduct", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([collectionId, productId])
+}
+
+model Revision {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  productId String   @db.Char(36)
+  snapshot  Json
+  product   Product  @relation("Revisionproduct", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Variant {
+  id                      String         @id @default(uuid()) @db.Char(36)
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
+  productId               String         @db.Char(36)
+  sku                     String         @unique
+  size                    String
+  colour                  String
+  price                   Int            @default(0)
+  cost                    Int            @default(0)
+  minimum                 Int            @default(1)
+  active                  Boolean        @default(true)
+  product                 Product        @relation("Variantproduct", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  TiervariantRows         Tier[]         @relation("Tiervariant")
+  StockvariantRows        Stock[]        @relation("Stockvariant")
+  SupplyvariantRows       Supply[]       @relation("Supplyvariant")
+  PurchaseItemvariantRows PurchaseItem[] @relation("PurchaseItemvariant")
+  CartItemvariantRows     CartItem[]     @relation("CartItemvariant")
+  OrderItemvariantRows    OrderItem[]    @relation("OrderItemvariant")
+
+  @@unique([productId, size, colour])
+}
+
+model Media {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  productId String   @db.Char(36)
+  assetId   String   @db.Char(36)
+  position  Int      @default(0)
+  product   Product  @relation("Mediaproduct", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  asset     Asset    @relation("Mediaasset", fields: [assetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Interest {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  userId    String   @db.Char(36)
+  productId String   @db.Char(36)
+  kind      String
+  user      User     @relation("Interestuser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  product   Product  @relation("Interestproduct", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([userId, productId, kind])
+}
+
+model Search {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  term      String
+
+  @@index([createdAt])
+}
+
+model Tier {
+  id         String    @id @default(uuid()) @db.Char(36)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  productId  String    @db.Char(36)
+  variantId  String?   @db.Char(36)
+  businessId String?   @db.Char(36)
+  segment    String?
+  minimum    Int       @default(1)
+  price      Int       @default(0)
+  start      DateTime
+  end        DateTime?
+  product    Product   @relation("Tierproduct", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  variant    Variant?  @relation("Tiervariant", fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  business   Business? @relation("Tierbusiness", fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([productId, start])
+}
+
+model Tax {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  hsn       String
+  start     DateTime
+  rate      Int      @default(0)
+
+  @@unique([hsn, start])
+}
+
+model Warehouse {
+  id                    String     @id @default(uuid()) @db.Char(36)
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
+  name                  String     @unique
+  state                 String
+  pin                   String
+  StockwarehouseRows    Stock[]    @relation("Stockwarehouse")
+  PurchasewarehouseRows Purchase[] @relation("Purchasewarehouse")
+}
+
+model Stock {
+  id                   String        @id @default(uuid()) @db.Char(36)
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  warehouseId          String        @db.Char(36)
+  variantId            String        @db.Char(36)
+  physical             Int           @default(0)
+  reserved             Int           @default(0)
+  damaged              Int           @default(0)
+  incoming             Int           @default(0)
+  threshold            Int           @default(0)
+  warehouse            Warehouse     @relation("Stockwarehouse", fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  variant              Variant       @relation("Stockvariant", fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  MovementstockRows    Movement[]    @relation("Movementstock")
+  ReservationstockRows Reservation[] @relation("Reservationstock")
+
+  @@unique([variantId, warehouseId])
+}
+
+model Movement {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  stockId   String   @db.Char(36)
+  delta     Int      @default(0)
+  reason    String
+  actorId   String?  @db.Char(36)
+  stock     Stock    @relation("Movementstock", fields: [stockId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actor     User?    @relation("Movementactor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([stockId, createdAt])
+}
+
+model Manufacturer {
+  id                       String     @id @default(uuid()) @db.Char(36)
+  createdAt                DateTime   @default(now())
+  updatedAt                DateTime   @updatedAt
+  name                     String
+  contact                  String
+  SupplymanufacturerRows   Supply[]   @relation("Supplymanufacturer")
+  PurchasemanufacturerRows Purchase[] @relation("Purchasemanufacturer")
+}
+
+model Supply {
+  id             String       @id @default(uuid()) @db.Char(36)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  manufacturerId String       @db.Char(36)
+  variantId      String       @db.Char(36)
+  cost           Int          @default(0)
+  manufacturer   Manufacturer @relation("Supplymanufacturer", fields: [manufacturerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  variant        Variant      @relation("Supplyvariant", fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([manufacturerId, variantId])
+}
+
+model Purchase {
+  id                       String         @id @default(uuid()) @db.Char(36)
+  createdAt                DateTime       @default(now())
+  updatedAt                DateTime       @updatedAt
+  manufacturerId           String         @db.Char(36)
+  status                   String
+  expected                 DateTime
+  warehouseId              String         @db.Char(36)
+  manufacturer             Manufacturer   @relation("Purchasemanufacturer", fields: [manufacturerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  warehouse                Warehouse      @relation("Purchasewarehouse", fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  PurchaseItempurchaseRows PurchaseItem[] @relation("PurchaseItempurchase")
+  PayablepurchaseRows      Payable[]      @relation("Payablepurchase")
+}
+
+model PurchaseItem {
+  id              String    @id @default(uuid()) @db.Char(36)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  purchaseId      String    @db.Char(36)
+  variantId       String    @db.Char(36)
+  quantity        Int       @default(1)
+  cost            Int       @default(0)
+  received        Int       @default(0)
+  purchase        Purchase  @relation("PurchaseItempurchase", fields: [purchaseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  variant         Variant   @relation("PurchaseItemvariant", fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  ReceiptitemRows Receipt[] @relation("Receiptitem")
+}
+
+model Receipt {
+  id        String       @id @default(uuid()) @db.Char(36)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  itemId    String       @db.Char(36)
+  accepted  Int          @default(0)
+  rejected  Int          @default(0)
+  item      PurchaseItem @relation("Receiptitem", fields: [itemId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Payable {
+  id         String   @id @default(uuid()) @db.Char(36)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  purchaseId String   @db.Char(36)
+  amount     Int      @default(0)
+  reference  String   @unique
+  purchase   Purchase @relation("Payablepurchase", fields: [purchaseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Cart {
+  id               String     @id @default(uuid()) @db.Char(36)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  businessId       String?    @db.Char(36)
+  guest            String?    @unique
+  version          Int        @default(0)
+  expires          DateTime
+  couponId         String?    @db.Char(36)
+  business         Business?  @relation("Cartbusiness", fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  coupon           Coupon?    @relation("Cartcoupon", fields: [couponId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  CartItemcartRows CartItem[] @relation("CartItemcart")
+}
+
+model CartItem {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  cartId    String   @db.Char(36)
+  variantId String   @db.Char(36)
+  quantity  Int      @default(1)
+  cart      Cart     @relation("CartItemcart", fields: [cartId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  variant   Variant  @relation("CartItemvariant", fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([cartId, variantId])
+}
+
+model Checkout {
+  id                String   @id @default(uuid()) @db.Char(36)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  businessId        String   @db.Char(36)
+  snapshot          Json
+  expires           DateTime
+  business          Business @relation("Checkoutbusiness", fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  OrdercheckoutRows Order[]  @relation("Ordercheckout")
+}
+
+model Order {
+  id                   String       @id @default(uuid()) @db.Char(36)
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+  businessId           String       @db.Char(36)
+  userId               String       @db.Char(36)
+  checkoutId           String?      @db.Char(36)
+  leadId               String?      @db.Char(36)
+  replacesId           String?      @db.Char(36)
+  status               String
+  paymentState         String
+  fulfilment           String
+  total                Int          @default(0)
+  snapshot             Json
+  expires              DateTime
+  business             Business     @relation("Orderbusiness", fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user                 User         @relation("Orderuser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  checkout             Checkout?    @relation("Ordercheckout", fields: [checkoutId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  lead                 Lead?        @relation("Orderlead", fields: [leadId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  replaces             Order?       @relation("Orderreplaces", fields: [replacesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  OrderreplacesRows    Order[]      @relation("Orderreplaces")
+  OrderItemorderRows   OrderItem[]  @relation("OrderItemorder")
+  PaymentorderRows     Payment[]    @relation("Paymentorder")
+  QuoteorderRows       Quote[]      @relation("Quoteorder")
+  ShipmentorderRows    Shipment[]   @relation("Shipmentorder")
+  ClaimreplacementRows Claim[]      @relation("Claimreplacement")
+  InvoiceorderRows     Invoice[]    @relation("Invoiceorder")
+  LedgerorderRows      Ledger[]     @relation("Ledgerorder")
+  RedemptionorderRows  Redemption[] @relation("Redemptionorder")
+
+  @@index([businessId, createdAt])
+  @@index([status, expires])
+}
+
+model OrderItem {
+  id                    String          @id @default(uuid()) @db.Char(36)
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  orderId               String          @db.Char(36)
+  variantId             String          @db.Char(36)
+  quantity              Int             @default(1)
+  shipped               Int             @default(0)
+  delivered             Int             @default(0)
+  claimed               Int             @default(0)
+  snapshot              Json
+  order                 Order           @relation("OrderItemorder", fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  variant               Variant         @relation("OrderItemvariant", fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  ReservationitemRows   Reservation[]   @relation("Reservationitem")
+  CustomizationitemRows Customization[] @relation("Customizationitem")
+  ShipmentItemitemRows  ShipmentItem[]  @relation("ShipmentItemitem")
+  ClaimitemRows         Claim[]         @relation("Claimitem")
+}
+
+model Reservation {
+  id        String    @id @default(uuid()) @db.Char(36)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  itemId    String    @db.Char(36)
+  stockId   String    @db.Char(36)
+  quantity  Int       @default(1)
+  status    String
+  item      OrderItem @relation("Reservationitem", fields: [itemId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  stock     Stock     @relation("Reservationstock", fields: [stockId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([stockId, status])
+}
+
+model Payment {
+  id                        String           @id @default(uuid()) @db.Char(36)
+  createdAt                 DateTime         @default(now())
+  updatedAt                 DateTime         @updatedAt
+  orderId                   String           @db.Char(36)
+  providerRef               String?          @unique
+  capture                   String?          @unique
+  amount                    Int              @default(0)
+  status                    String
+  order                     Order            @relation("Paymentorder", fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  RefundpaymentRows         Refund[]         @relation("Refundpayment")
+  ReconciliationpaymentRows Reconciliation[] @relation("Reconciliationpayment")
+
+  @@index([orderId, status])
+}
+
+model Refund {
+  id              String   @id @default(uuid()) @db.Char(36)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  paymentId       String   @db.Char(36)
+  amount          Int      @default(0)
+  reference       String?  @unique
+  status          String
+  payment         Payment  @relation("Refundpayment", fields: [paymentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  ClaimrefundRows Claim[]  @relation("Claimrefund")
+}
+
+model Reconciliation {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  paymentId String   @db.Char(36)
+  result    Json
+  payment   Payment  @relation("Reconciliationpayment", fields: [paymentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Rfq {
+  id           String   @id @default(uuid()) @db.Char(36)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  businessId   String   @db.Char(36)
+  details      Json
+  status       String
+  business     Business @relation("Rfqbusiness", fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  QuoterfqRows Quote[]  @relation("Quoterfq")
+}
+
+model Quote {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  rfqId     String   @db.Char(36)
+  version   Int      @default(1)
+  snapshot  Json
+  status    String
+  expires   DateTime
+  orderId   String?  @db.Char(36)
+  rfq       Rfq      @relation("Quoterfq", fields: [rfqId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  order     Order?   @relation("Quoteorder", fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([rfqId, version])
+}
+
+model Customization {
+  id                       String     @id @default(uuid()) @db.Char(36)
+  createdAt                DateTime   @default(now())
+  updatedAt                DateTime   @updatedAt
+  businessId               String     @db.Char(36)
+  kind                     String
+  specification            Json
+  status                   String
+  itemId                   String?    @db.Char(36)
+  business                 Business   @relation("Customizationbusiness", fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  item                     OrderItem? @relation("Customizationitem", fields: [itemId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  ArtworkcustomizationRows Artwork[]  @relation("Artworkcustomization")
+}
+
+model Artwork {
+  id              String        @id @default(uuid()) @db.Char(36)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  customizationId String        @db.Char(36)
+  assetId         String        @db.Char(36)
+  version         Int           @default(1)
+  approved        Boolean       @default(false)
+  customization   Customization @relation("Artworkcustomization", fields: [customizationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  asset           Asset         @relation("Artworkasset", fields: [assetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([customizationId, version])
+}
+
+model Shipment {
+  id                       String         @id @default(uuid()) @db.Char(36)
+  createdAt                DateTime       @default(now())
+  updatedAt                DateTime       @updatedAt
+  orderId                  String         @db.Char(36)
+  awb                      String?        @unique
+  status                   String
+  carrier                  String
+  order                    Order          @relation("Shipmentorder", fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  ParcelshipmentRows       Parcel[]       @relation("Parcelshipment")
+  ShipmentItemshipmentRows ShipmentItem[] @relation("ShipmentItemshipment")
+  TrackingshipmentRows     Tracking[]     @relation("Trackingshipment")
+}
+
+model Parcel {
+  id         String   @id @default(uuid()) @db.Char(36)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  shipmentId String   @db.Char(36)
+  dimensions Json
+  grams      Int      @default(0)
+  shipment   Shipment @relation("Parcelshipment", fields: [shipmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model ShipmentItem {
+  id         String    @id @default(uuid()) @db.Char(36)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  shipmentId String    @db.Char(36)
+  itemId     String    @db.Char(36)
+  quantity   Int       @default(1)
+  shipment   Shipment  @relation("ShipmentItemshipment", fields: [shipmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  item       OrderItem @relation("ShipmentItemitem", fields: [itemId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([shipmentId, itemId])
+}
+
+model Tracking {
+  id         String   @id @default(uuid()) @db.Char(36)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  shipmentId String   @db.Char(36)
+  reference  String   @unique
+  status     String
+  occurred   DateTime
+  shipment   Shipment @relation("Trackingshipment", fields: [shipmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Claim {
+  id            String    @id @default(uuid()) @db.Char(36)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  itemId        String    @db.Char(36)
+  quantity      Int       @default(1)
+  reason        String
+  status        String
+  evidenceId    String?   @db.Char(36)
+  refundId      String?   @db.Char(36)
+  replacementId String?   @db.Char(36)
+  item          OrderItem @relation("Claimitem", fields: [itemId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  evidence      Asset?    @relation("Claimevidence", fields: [evidenceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  refund        Refund?   @relation("Claimrefund", fields: [refundId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  replacement   Order?    @relation("Claimreplacement", fields: [replacementId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Invoice {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orderId   String   @db.Char(36)
+  number    String   @unique
+  kind      String
+  snapshot  Json
+  order     Order    @relation("Invoiceorder", fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Sequence {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  year      String   @unique
+  value     Int      @default(0)
+}
+
+model Ledger {
+  id         String   @id @default(uuid()) @db.Char(36)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  businessId String   @db.Char(36)
+  orderId    String   @db.Char(36)
+  amount     Int      @default(0)
+  reference  String   @unique
+  business   Business @relation("Ledgerbusiness", fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  order      Order    @relation("Ledgerorder", fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([businessId, createdAt])
+}
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  userId    String   @db.Char(36)
+  kind      String
+  body      Json
+  read      Boolean  @default(false)
+  user      User     @relation("Notificationuser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId, createdAt])
+}
+
+model Coupon {
+  id                   String       @id @default(uuid()) @db.Char(36)
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+  code                 String       @unique
+  minimum              Int          @default(0)
+  remaining            Int          @default(0)
+  discount             Int          @default(0)
+  percent              Boolean      @default(false)
+  start                DateTime
+  end                  DateTime
+  businessId           String?      @db.Char(36)
+  CartcouponRows       Cart[]       @relation("Cartcoupon")
+  business             Business?    @relation("Couponbusiness", fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  RedemptioncouponRows Redemption[] @relation("Redemptioncoupon")
+}
+
+model Redemption {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  couponId  String   @db.Char(36)
+  orderId   String   @db.Char(36)
+  coupon    Coupon   @relation("Redemptioncoupon", fields: [couponId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  order     Order    @relation("Redemptionorder", fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([couponId, orderId])
+}
+
+model Audit {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  actorId   String   @db.Char(36)
+  operation String
+  resource  String
+  actor     User     @relation("Auditactor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([resource, createdAt])
+}
+
+model Setting {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  key       String   @unique
+  value     Json
+}
+
+model Replay {
+  id         String   @id @default(uuid()) @db.Char(36)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  actorId    String   @db.Char(36)
+  operation  String
+  requestKey String
+  digest     String
+  response   Json
+  actor      User     @relation("Replayactor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([actorId, operation, requestKey])
+}
+
+model Outbox {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  kind      String
+  payload   Json
+  due       DateTime
+  done      Boolean  @default(false)
+
+  @@index([done, due])
+}
+
+model Webhook {
+  id        String   @id @default(uuid()) @db.Char(36)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  provider  String
+  reference String
+  digest    String
+
+  @@unique([provider, reference])
+}

@@ -1,0 +1,3 @@
+# Local measurement
+
+A Windows loopback run of tests/load/catalog.js against the compiled Express app, MySQL 8.4.11 and Redis 8.12.2 used 48 products. Five virtual users requested a 20-item page with two seconds of pacing over 30 seconds. k6 recorded 75 requests, 2.49 per second, zero HTTP failures, 8.24 ms mean and 13.97 ms p95. Readiness returned HTTP 200. No production network, TLS, concurrent writes or provider latency were included. Database utilization was not measured. No capacity limit or bottleneck was established. Repeat on representative data with mixed order traffic, query plans and database lock metrics.

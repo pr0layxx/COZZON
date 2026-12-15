@@ -1,0 +1,3 @@
+# Engineering contract
+
+Read TASKS.md and PROJECT_STATUS.md before changes. Keep domain rules in typed services, HTTP validation at boundaries and Prisma queries in repositories. Reuse shared rules. Use UTC, paise, InnoDB foreign keys and additive reviewed migrations. Never use db push in production. Scope every private operation to actor and business. Never log secrets. Keep network calls outside transactions. Test transitions, authorization, retries and concurrent writes on real services. Run npm run verify and service tests before release. Update contracts, backlog and evidence with each change. Never mark unfinished or unexecuted work verified.
