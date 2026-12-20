@@ -19,3 +19,7 @@ Use [request schemas](../openapi.json) and [integration examples and errors](../
 ## Outstanding acceptance work
 
 Accountant validation, legal invoice fields, PDF, adjustments and statutory interfaces. See section 8, module 20 in [the brief](../REQUIREMENTS.md).
+
+## PDF invoice
+
+The authenticated POST /invoices/download accepts an orderId and returns a filename and base64 PDF for a paid order belonging to the caller's business. Payment capture creates the numbered invoice in the same database transaction. Older paid orders are supported through lazy issuance. The original paid totals are preserved even after refunds. Configure the supplier identity in the backend environment and have an accountant verify the tax invoice and correction requirements before launch.

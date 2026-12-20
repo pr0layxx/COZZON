@@ -147,6 +147,11 @@ route(
         ...bounds(q),
         orderBy: [{ [q.sort]: "asc" }, { id: "asc" }],
         include: {
+          MediaproductRows: {
+            select: { id: true, position: true },
+            orderBy: { position: "asc" },
+            take: 2,
+          },
           VariantproductRows: {
             where: { active: true },
             select: {

@@ -96,6 +96,9 @@ route("get", "/me", "user", {}, (_, id) =>
   db.user.findUniqueOrThrow({
     where: { id },
     select: {
+      id: true,
+      staff: true,
+      role: { select: { permissions: true } },
       name: true,
       email: true,
       mobile: true,

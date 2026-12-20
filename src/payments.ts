@@ -13,6 +13,7 @@ import {
 } from "./core.js";
 import { member } from "./auth.js";
 import { closeOrder } from "./checkout.js";
+import { issueInvoice } from "./invoices.js";
 export interface PaymentProvider {
   create(receipt: string, amount: number): Promise<string>;
 }
@@ -108,13 +109,29 @@ export async function webhook(raw: Buffer, signature: string, eventId: string) {
     })
     .parse(JSON.parse(raw.toString()));
   const capture = body.payload.payment.entity;
+  return applyCapture(capture, { eventId, signature });
+}
+async function applyCapture(
+  capture: {
+    id: string;
+    order_id: string;
+    currency: "INR";
+    amount: number;
+    status: "captured";
+  },
+  event?: { eventId: string; signature: string },
+) {
   return atomic(async (t) => {
-    const key = { provider: "razorpay", reference: eventId };
-    const prior = await t.webhook.findUnique({
-      where: { provider_reference: key },
-    });
+    const key = event
+      ? { provider: "razorpay", reference: event.eventId }
+      : null;
+    const prior = key
+      ? await t.webhook.findUnique({
+          where: { provider_reference: key },
+        })
+      : null;
     if (prior) {
-      requireThat(prior.digest === signature, "EVENT_CONFLICT");
+      requireThat(prior.digest === event?.signature, "EVENT_CONFLICT");
       return { duplicate: true };
     }
     const p = await t.payment.findUniqueOrThrow({
@@ -127,13 +144,21 @@ export async function webhook(raw: Buffer, signature: string, eventId: string) {
         p.providerRef === capture.order_id,
       "AMOUNT_MISMATCH",
     );
-    await t.webhook.create({ data: { ...key, digest: signature } });
+    if (key && event)
+      await t.webhook.create({ data: { ...key, digest: event.signature } });
     if (p.capture === capture.id) return { duplicate: true };
     if (
       p.capture ||
       p.order.status !== "PENDING" ||
       p.order.expires <= new Date()
     ) {
+      const priorReview = await t.reconciliation.findFirst({
+        where: {
+          paymentId: p.id,
+          result: { path: "$.captureId", equals: capture.id },
+        },
+      });
+      if (priorReview) return { review: true };
       await t.reconciliation.create({
         data: {
           paymentId: p.id,
@@ -155,7 +180,152 @@ export async function webhook(raw: Buffer, signature: string, eventId: string) {
         reference: capture.id,
       },
     });
+    await issueInvoice(t, o.id);
     await emit(t, "PaymentVerified", { orderId: o.id, userId: o.userId });
     return { confirmed: true };
   });
 }
+
+route(
+  "post",
+  "/payments/verify",
+  "user",
+  {
+    orderId: id,
+    razorpay_order_id: str,
+    razorpay_payment_id: z.string().regex(/^pay_[a-zA-Z0-9]+$/),
+    razorpay_signature: z.string().regex(/^[a-f0-9]{64}$/),
+  },
+  async (x, u) => {
+    const payment = await db.payment.findFirstOrThrow({
+      where: { orderId: x.orderId },
+      include: { order: true },
+    });
+    await member(db, u, payment.order.businessId);
+    requireThat(
+      env.RAZORPAY_KEY && env.RAZORPAY_SECRET,
+      "PAYMENTS_DISABLED",
+      503,
+    );
+
+    requireThat(
+      payment.providerRef === x.razorpay_order_id &&
+        equal(
+          digest(
+            payment.providerRef + "|" + x.razorpay_payment_id,
+            env.RAZORPAY_SECRET,
+          ),
+          x.razorpay_signature,
+        ),
+      "BAD_SIGNATURE",
+      401,
+    );
+    const response = await fetch(
+      "https://api.razorpay.com/v1/payments/" +
+        encodeURIComponent(x.razorpay_payment_id),
+      {
+        signal: AbortSignal.timeout(8000),
+        headers: {
+          Authorization:
+            "Basic " +
+            Buffer.from(env.RAZORPAY_KEY + ":" + env.RAZORPAY_SECRET).toString(
+              "base64",
+            ),
+        },
+      },
+    );
+    requireThat(response.ok, "GATEWAY_ERROR", 502);
+    const result = z
+      .object({
+        id: z.literal(x.razorpay_payment_id),
+        order_id: z.literal(x.razorpay_order_id),
+        currency: z.literal("INR"),
+        amount: z.literal(payment.amount),
+        status: z.string(),
+      })
+      .parse(await response.json());
+    if (result.status !== "captured") return { pending: true };
+    return applyCapture({ ...result, status: "captured" });
+  },
+);
+
+route(
+  "post",
+  "/payments/status",
+  "user",
+  { orderId: id },
+  async ({ orderId }, u) => {
+    const order = await db.order.findUniqueOrThrow({
+      where: { id: orderId },
+      select: {
+        id: true,
+        businessId: true,
+        status: true,
+        paymentState: true,
+        total: true,
+      },
+    });
+    await member(db, u, order.businessId);
+    if (order.paymentState === "PAID")
+      return { status: order.status, paymentState: order.paymentState };
+    const payment = await db.payment.findFirst({
+      where: { orderId },
+      select: { providerRef: true, amount: true },
+    });
+    if (
+      !payment?.providerRef ||
+      !payment.providerRef.startsWith("order_") ||
+      !env.RAZORPAY_KEY ||
+      !env.RAZORPAY_SECRET
+    )
+      return { status: order.status, paymentState: order.paymentState };
+    const response = await fetch(
+      "https://api.razorpay.com/v1/orders/" +
+        encodeURIComponent(payment.providerRef) +
+        "/payments",
+      {
+        signal: AbortSignal.timeout(8000),
+        headers: {
+          Authorization:
+            "Basic " +
+            Buffer.from(env.RAZORPAY_KEY + ":" + env.RAZORPAY_SECRET).toString(
+              "base64",
+            ),
+        },
+      },
+    );
+    requireThat(response.ok, "GATEWAY_ERROR", 502);
+    const { items } = z
+      .object({
+        items: z.array(
+          z.object({
+            id: str,
+            order_id: z.literal(payment.providerRef),
+            currency: z.literal("INR"),
+            amount: z.number().int().positive(),
+            status: z.string(),
+          }),
+        ),
+      })
+      .parse(await response.json());
+    const captured = items.find(
+      (p) =>
+        p.status === "captured" &&
+        p.amount === payment.amount &&
+        p.amount === order.total,
+    );
+    if (captured)
+      await applyCapture({ ...captured, currency: "INR", status: "captured" });
+    const current = await db.order.findUniqueOrThrow({
+      where: { id: orderId },
+      select: { status: true, paymentState: true, expires: true },
+    });
+    return {
+      ...current,
+      retryAllowed:
+        current.status === "PENDING" &&
+        current.expires > new Date() &&
+        items.every((p) => p.status === "failed"),
+    };
+  },
+);

@@ -7,6 +7,11 @@ it("checks out mixed variants, captures once, ships and issues a single invoice"
     .body.data;
   expect(total).toBe(9450);
   expect(
+    (await f.post("/payments/status", { orderId }).expect(200)).body.data
+      .paymentState,
+  ).toBe("PENDING");
+  await f.post("/invoices/download", { orderId }).expect(404);
+  expect(
     (await f.post("/checkout", f.command).expect(200)).body.data.orderId,
   ).toBe(orderId);
   const { reference } = (await f.post("/payments", { orderId }).expect(200))
@@ -34,6 +39,19 @@ it("checks out mixed variants, captures once, ships and issues a single invoice"
       .set("x-razorpay-signature", f.signature(raw))
       .send(raw);
   await capture().expect(200);
+  expect(await db.invoice.count({ where: { orderId } })).toBe(1);
+  expect(
+    (await f.post("/payments/status", { orderId }).expect(200)).body.data
+      .paymentState,
+  ).toBe("PAID");
+  const invoice = await f.post("/invoices/download", { orderId }).expect(200);
+  expect(invoice.body.data.filename).toMatch(/\.pdf$/);
+  expect(
+    Buffer.from(invoice.body.data.base64, "base64").subarray(0, 5).toString(),
+  ).toBe("%PDF-");
+  const other = await fixture();
+  await other.post("/invoices/download", { orderId }).expect(403);
+  await other.post("/payments/status", { orderId }).expect(403);
   expect((await capture()).body.data.duplicate).toBe(true);
   expect(await db.ledger.count({ where: { orderId } })).toBe(1);
   await f.staff();

@@ -1,0 +1,9 @@
+**
+!src/
+!src/**
+!public/
+!public/**
+!package*.json
+!index.html
+!server.mjs
+!tsconfig.json

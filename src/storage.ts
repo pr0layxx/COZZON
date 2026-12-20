@@ -8,7 +8,8 @@ import { z } from "zod";
 import sharp from "sharp";
 import { env } from "./config.js";
 import { db, secret, requireThat } from "./core.js";
-import { route, id } from "./http.js";
+import { route, router, paths, id } from "./http.js";
+import { publicPhoto } from "./portal.repository.js";
 export interface StorageProvider {
   put(key: string, data: Buffer): Promise<void>;
   url(key: string): Promise<string>;
@@ -38,6 +39,40 @@ const storage: StorageProvider = {
     );
   },
 };
+paths["/catalog-images/{id}"] = {
+  get: {
+    summary: "Public product photograph",
+    parameters: [
+      {
+        name: "id",
+        in: "path",
+        required: true,
+        schema: { type: "string", format: "uuid" },
+      },
+    ],
+    responses: {
+      200: {
+        description: "Published WebP image",
+        content: {
+          "image/webp": { schema: { type: "string", format: "binary" } },
+        },
+      },
+      404: { description: "Photo unavailable" },
+    },
+  },
+};
+router.get("/catalog-images/:id", async (req, res) => {
+  const { asset } = await publicPhoto(id.parse(req.params.id));
+  const result = await client.send(
+    new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: asset.key }),
+  );
+  requireThat(result.Body, "OBJECT_UNAVAILABLE", 503);
+  const bytes = await result.Body.transformToByteArray();
+  res
+    .type("image/webp")
+    .set("Cache-Control", "public, max-age=300")
+    .send(Buffer.from(bytes));
+});
 export async function sanitize(data: Buffer) {
   const image = sharp(data, { limitInputPixels: 16000000, failOn: "warning" });
   const meta = await image.metadata().catch(() => null);

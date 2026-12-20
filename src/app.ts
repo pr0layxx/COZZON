@@ -16,6 +16,7 @@ import "./appointments.js";
 import "./operations.js";
 import "./trade.js";
 import "./storage.js";
+import "./portal.routes.js";
 import { webhook } from "./payments.js";
 export const app = express();
 app.disable("x-powered-by");

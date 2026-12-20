@@ -30,6 +30,10 @@ jobs:
           echo "JWT_SECRET=$(openssl rand -hex 48)" >> "$GITHUB_ENV"
           echo "WEBHOOK_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - run: npm ci
+      - name: Storefront build and gateway checks
+        working-directory: frontend
+        run: npm ci && npm run build && npm test && npm audit --audit-level=high
+      - run: docker build -t cozzno-store:ci ./frontend
       - run: npm run db:generate && npm run db:deploy
       - run: npm run format:check && npm run lint && npm run typecheck && npx prisma validate && npm run build
       - run: npm audit --audit-level=high

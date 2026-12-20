@@ -2,7 +2,7 @@ import { route, id, str, qty, page, bounds } from "./http.js";
 import { member } from "./auth.js";
 import { atomic, db, requireThat, rules, emit } from "./core.js";
 import { z } from "zod";
-import { DateTime } from "luxon";
+import { issueInvoice } from "./invoices.js";
 import { date } from "./catalog.routes.js";
 route(
   "post",
@@ -160,40 +160,9 @@ route(
       return c;
     }),
 );
-route("post", "/admin/invoices", "finance", { orderId: id }, (x) =>
-  atomic(async (t) => {
-    const o = await t.order.findUniqueOrThrow({
-      where: { id: x.orderId, paymentState: "PAID" },
-    });
-    const existing = await t.invoice.findFirst({
-      where: { orderId: o.id, kind: "SALE" },
-    });
-    if (existing) return existing;
-    const now = DateTime.now().setZone((await rules(t)).zone);
-    const year = String(now.year - (now.month < 4 ? 1 : 0));
-    const seq = await t.sequence.upsert({
-      where: { year },
-      create: { year, value: 1 },
-      update: { value: { increment: 1 } },
-    });
-    return t.invoice.create({
-      data: {
-        orderId: o.id,
-        kind: "SALE",
-        number: year + "/" + seq.value,
-        snapshot: o.snapshot!,
-      },
-    });
-  }),
+route("post", "/admin/invoices", "finance", { orderId: id }, (q) =>
+  atomic((t) => issueInvoice(t, q.orderId)),
 );
-route("get", "/invoices", "user", { businessId: id, ...page }, async (q, u) => {
-  await member(db, u, q.businessId);
-  return db.invoice.findMany({
-    where: { order: { businessId: q.businessId } },
-    ...bounds(q),
-    orderBy: { createdAt: "desc" },
-  });
-});
 route("get", "/admin/revenue", "analytics", { start: date, end: date }, (q) =>
   db.ledger.aggregate({
     where: { createdAt: { gte: q.start, lt: q.end } },

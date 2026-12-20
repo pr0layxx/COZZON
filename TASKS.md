@@ -21,9 +21,11 @@ The detailed checklist in docs/REQUIREMENTS.md governs scope. Each link records 
 - IN_PROGRESS 17. [Customization](docs/modules/Customization.md) — Link approved specifications to order items and checkout charges.
 - IN_PROGRESS 18. [Shipping](docs/modules/Shipping.md) — Shiprocket fulfilment, pickups, label generation, tracking reconciliation and RTO.
 - IN_PROGRESS 19. [Claims](docs/modules/Claims.md) — Reverse logistics, evidence links, returned stock inspection and credit notes.
-- IN_PROGRESS 20. [Finance](docs/modules/Finance.md) — Accountant validation, legal invoice fields, PDF, adjustments and statutory interfaces.
+- IN_PROGRESS 20. [Finance](docs/modules/Finance.md) — Accountant validation, remaining legal invoice fields, adjustments and statutory interfaces. Customer PDF download tested.
 - IN_PROGRESS 21. [Notifications](docs/modules/Notifications.md) — Preferences, templates, delivery receipts, email coverage and dead-letter administration.
 - IN_PROGRESS 22. [Promotions](docs/modules/Promotions.md) — Campaign attribution, eligibility rules and referral abuse controls.
 - IN_PROGRESS 23. [Reporting](docs/modules/Reporting.md) — Cohorts, margin, SKU performance, CSV exports and large report jobs.
 - IN_PROGRESS 24. [Administration](docs/modules/Administration.md) — Full before and after history, content, flags, branding and maintenance controls.
 - IN_PROGRESS 25. [Reliability](docs/modules/Reliability.md) — Container and TLS rehearsal, fault injection, alerting, disaster recovery automation and security review.
+
+- TESTED Local Compose startup with a source-built MinIO, MySQL 8.4, Redis and Mailpit. Production image testing remains open.
